@@ -68,6 +68,32 @@ async function loadDatasetsList() {
   }
 }
 
+async function uploadSelectedCsv(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  setButtonsDisabled(true);
+  showBanner(`Subiendo e importando "${file.name}" (${formatBytes(file.size)}) a formato binario LSDFS...`);
+  try {
+    const res = await apiFetch(`/api/datasets/upload?file=${encodeURIComponent(file.name)}`, {
+      method: "POST",
+      headers: { "Content-Type": "text/csv" },
+      body: file,
+    });
+    currentPage = 0;
+    isSearchMode = false;
+    await loadDatasetsList();
+    el("datasetSelect").value = res.file;
+    renderMetadata(res.metadata);
+    await Promise.all([loadMetrics(), loadRecords()]);
+    showBanner(`Dataset "${res.file}" subido e importado en ${res.loadTimeMs} ms (${res.metadata.totalRecords.toLocaleString()} registros).`);
+  } catch (err) {
+    showBanner(`Error subiendo CSV: ${err.message}`, true);
+  } finally {
+    event.target.value = "";
+    setButtonsDisabled(false);
+  }
+}
+
 async function loadSelectedCsv() {
   const file = el("datasetSelect").value;
   if (!file) {
@@ -430,7 +456,7 @@ async function deleteRecord(offset) {
 }
 
 function setButtonsDisabled(disabled) {
-  ["btnLoadDataset", "btnRunIndex", "btnRunPack", "btnBatchDelete"].forEach((id) => {
+  ["btnLoadDataset", "btnUploadCsv", "btnRunIndex", "btnRunPack", "btnBatchDelete"].forEach((id) => {
     const node = el(id);
     if (node) node.disabled = disabled;
   });
@@ -447,6 +473,8 @@ async function refreshAll() {
 
 document.addEventListener("DOMContentLoaded", () => {
   el("btnLoadDataset").addEventListener("click", loadSelectedCsv);
+  el("btnUploadCsv").addEventListener("click", () => el("csvFileInput").click());
+  el("csvFileInput").addEventListener("change", uploadSelectedCsv);
   el("btnRefreshAll").addEventListener("click", refreshAll);
   el("btnRunIndex").addEventListener("click", runIndex);
   el("btnRunPack").addEventListener("click", runPack);
