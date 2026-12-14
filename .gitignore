@@ -1,0 +1,19 @@
+# Compilados Java
+out/
+*.class
+
+# Archivos binarios de ejecucion y temporales LSDFS
+storage/data/*.bin
+storage/metadata/*.meta
+storage/indexes/*.bin
+*.tmp
+
+# Datasets CSV locales grandes
+dataset/*.csv
+
+# IDE y sistema
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
