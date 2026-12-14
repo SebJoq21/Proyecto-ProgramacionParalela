@@ -49,18 +49,19 @@ public class RealDatasetLoader {
         try (BufferedReader reader = Files.newBufferedReader(csvPath, StandardCharsets.UTF_8);
              OutputStream out = new BufferedOutputStream(Files.newOutputStream(dataPath), 256 * 1024)) {
 
-            // Saltar cabecera
+            // Saltar cabecera y detectar delimitador (',', ';', '|', '\t')
             String headerLine = reader.readLine();
             if (headerLine == null) {
                 throw new IOException("El archivo CSV esta vacio: " + csvPath);
             }
+            char delimiter = detectDelimiter(headerLine);
 
             String line;
             while ((line = reader.readLine()) != null) {
                 if (line.trim().isEmpty()) {
                     continue;
                 }
-                List<String> tokens = parseCsvLine(line);
+                List<String> tokens = parseCsvLine(line, delimiter);
                 Object[] values = new Object[schema.size()];
                 for (int i = 0; i < schema.size(); i++) {
                     String raw = i < tokens.size() ? tokens.get(i) : "";
@@ -105,7 +106,8 @@ public class RealDatasetLoader {
                 headerLine = headerLine.substring(1);
             }
 
-            List<String> headers = parseCsvLine(headerLine);
+            char delimiter = detectDelimiter(headerLine);
+            List<String> headers = parseCsvLine(headerLine, delimiter);
             int cols = headers.size();
 
             boolean[] canBeInt = new boolean[cols];
@@ -124,7 +126,7 @@ public class RealDatasetLoader {
                 if (line.trim().isEmpty()) {
                     continue;
                 }
-                List<String> tokens = parseCsvLine(line);
+                List<String> tokens = parseCsvLine(line, delimiter);
                 for (int i = 0; i < cols; i++) {
                     String val = (i < tokens.size()) ? tokens.get(i).trim() : "";
                     if (val.isEmpty()) {
@@ -171,9 +173,39 @@ public class RealDatasetLoader {
     }
 
     /**
-     * Parser RFC-4180 sencillo para lineas CSV con soporte para comillas dobles y comas internas.
+     * Detecta automaticamente el delimitador de la cabecera CSV (',', ';', '|' o '\t').
+     */
+    public static char detectDelimiter(String headerLine) {
+        char[] candidates = {',', ';', '|', '\t'};
+        char best = ',';
+        int bestCount = -1;
+        for (char cand : candidates) {
+            int count = 0;
+            boolean inQuotes = false;
+            for (int i = 0; i < headerLine.length(); i++) {
+                char c = headerLine.charAt(i);
+                if (c == '"') {
+                    inQuotes = !inQuotes;
+                } else if (!inQuotes && c == cand) {
+                    count++;
+                }
+            }
+            if (count > bestCount) {
+                bestCount = count;
+                best = cand;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Parser RFC-4180 sencillo para lineas CSV con delimitador configurable.
      */
     public static List<String> parseCsvLine(String line) {
+        return parseCsvLine(line, ',');
+    }
+
+    public static List<String> parseCsvLine(String line, char delimiter) {
         List<String> result = new ArrayList<>();
         StringBuilder current = new StringBuilder();
         boolean inQuotes = false;
@@ -194,7 +226,7 @@ public class RealDatasetLoader {
             } else {
                 if (c == '"') {
                     inQuotes = true;
-                } else if (c == ',') {
+                } else if (c == delimiter) {
                     result.add(current.toString());
                     current.setLength(0);
                 } else {
