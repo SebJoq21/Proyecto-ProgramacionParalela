@@ -176,9 +176,10 @@ function renderDynamicForm(schema, values = null) {
       const val = values ? values[i] ?? "" : "";
       const inputType = f.type === "INT" || f.type === "LONG" || f.type === "DOUBLE" ? "number" : "text";
       const step = f.type === "DOUBLE" ? 'step="any"' : "";
+      const req = i === 0 ? "required" : "";
       return `<label>
         ${escapeHtml(f.name)} (${f.type})
-        <input type="${inputType}" ${step} name="${escapeHtml(f.name)}" value="${escapeHtml(val)}" required />
+        <input type="${inputType}" ${step} name="${escapeHtml(f.name)}" value="${escapeHtml(val)}" ${req} />
       </label>`;
     })
     .join("");
