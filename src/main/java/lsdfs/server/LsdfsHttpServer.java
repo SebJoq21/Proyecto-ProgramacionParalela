@@ -156,6 +156,34 @@ public class LsdfsHttpServer {
             }
             sb.append("]}");
             sendJson(exchange, 200, sb.toString());
+        } else if ("POST".equalsIgnoreCase(method) && path.endsWith("/upload")) {
+            Map<String, String> params = parseQueryParams(exchange.getRequestURI().getRawQuery());
+            String rawName = params.getOrDefault("file", "dataset_subido.csv");
+            String safeName = rawName.replaceAll("[^a-zA-Z0-9._-]", "_");
+            if (!safeName.toLowerCase().endsWith(".csv")) {
+                safeName = safeName + ".csv";
+            }
+            Files.createDirectories(datasetDir);
+            Path csvPath = datasetDir.resolve(safeName);
+
+            rwLock.writeLock().lock();
+            try {
+                long startNs = System.nanoTime();
+                try (InputStream is = exchange.getRequestBody()) {
+                    Files.copy(is, csvPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+                Metadata loaded = datasetLoader.loadFromCsv(csvPath);
+                this.currentMetadata = loaded;
+                metricsCollector.clear();
+                double elapsedMs = (System.nanoTime() - startNs) / 1_000_000.0;
+                sendJson(exchange, 200, "{\"status\":\"uploaded\",\"file\":\"" + escapeJson(safeName)
+                        + "\",\"loadTimeMs\":" + Math.round(elapsedMs * 100.0) / 100.0
+                        + ",\"metadata\":" + metadataToJson(loaded) + "}");
+            } catch (Exception e) {
+                sendError(exchange, 500, "Error subiendo o importando CSV: " + e.getMessage());
+            } finally {
+                rwLock.writeLock().unlock();
+            }
         } else if ("POST".equalsIgnoreCase(method) && path.endsWith("/load")) {
             Map<String, String> params = parseQueryParams(exchange.getRequestURI().getRawQuery());
             String fileName = params.get("file");
