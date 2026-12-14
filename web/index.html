@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LSDFS Cloud — Indexación y Compactación Paralela (Java Puro)</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-title">
+      <h1>LSDFS Cloud Engine</h1>
+      <span class="subtitle">Servicios Paralelos INDEX() y PACK() · 100% Java Puro (Sin Frameworks)</span>
+    </div>
+    <div class="topbar-actions">
+      <select id="datasetSelect" title="Datasets reales (.csv) en carpeta dataset/"></select>
+      <button id="btnLoadDataset" class="btn btn-secondary">Cargar CSV Real</button>
+      <button id="btnRefreshAll" class="btn btn-outline">Actualizar</button>
+    </div>
+  </header>
+
+  <div id="statusBanner" class="status-banner hidden"></div>
+
+  <main class="container">
+    <!-- 1. METADATA EN VIVO -->
+    <section class="card">
+      <div class="card-header">
+        <h2>1. Metadata del Repositorio Binario (<code>registros.meta</code>)</h2>
+        <span id="cpuBadge" class="badge">vCPUs: -</span>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <span class="kpi-label">Dataset Real</span>
+          <strong id="metaDataset" class="kpi-value">-</strong>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Registros Totales</span>
+          <strong id="metaTotal" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Activos (Flag = 1)</span>
+          <strong id="metaActive" class="kpi-value text-ok">0</strong>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Eliminados (Flag = 0)</span>
+          <strong id="metaDeleted" class="kpi-value text-warn">0</strong>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Fragmentación</span>
+          <strong id="metaFrag" class="kpi-value">0%</strong>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Tamaño DATA (.bin)</span>
+          <strong id="metaSize" class="kpi-value">0 B</strong>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div>
+          <h3>Esquema de Campos</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Campo</th>
+                  <th>Tipo Binario</th>
+                  <th>Indexable</th>
+                </tr>
+              </thead>
+              <tbody id="schemaBody">
+                <tr><td colspan="3" class="muted">Sin dataset cargado</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <h3>Archivos de Índice Binarios (<code>.bin</code>)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Campo</th>
+                  <th>Entradas</th>
+                  <th>Tamaño</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody id="indexesBody">
+                <tr><td colspan="4" class="muted">Sin índices generados aún</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. SERVICIOS PARALELOS: INDEX() Y PACK() -->
+    <section class="two-col">
+      <div class="card">
+        <div class="card-header">
+          <h2>2. Servicio de Reindexación <code>INDEX()</code></h2>
+        </div>
+        <p class="desc">
+          Construye los archivos binarios ordenados <code>(Valor, Offset)</code> sin mover <code>DATA</code>.
+          Compara <strong>1 hilo por índice</strong> frente a <strong>Cola Sincronizada</strong> (<em>response time</em>) y <strong>ForkJoin</strong>.
+        </p>
+        <div class="form-row">
+          <label>
+            Estrategia
+            <select id="indexStrategy">
+              <option value="SEQUENTIAL">Secuencial (Línea base T1)</option>
+              <option value="THREAD_PER_INDEX" selected>1 Hilo por Índice (Tareas)</option>
+              <option value="PARALLEL_DATA">Paralelo por Bloques (ForkJoin + K-Way Merge)</option>
+              <option value="SYNCHRONIZED_QUEUE">Cola Sincronizada (BlockingQueue - Response Time)</option>
+            </select>
+          </label>
+          <label>
+            Hilos (p)
+            <select id="indexThreads">
+              <option value="1">1 hilo</option>
+              <option value="2">2 hilos</option>
+              <option value="4" selected>4 hilos</option>
+              <option value="8">8 hilos</option>
+            </select>
+          </label>
+        </div>
+        <button id="btnRunIndex" class="btn btn-primary full-width">Ejecutar INDEX()</button>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>3. Servicio de Compactación Binaria <code>PACK()</code></h2>
+        </div>
+        <p class="desc">
+          Elimina físicamente registros con <code>Flag = 0</code> en formato <strong>binario puro</strong> (sin JSON)
+          usando <em>Stream Compaction</em> + <em>Prefix Sum</em> + <code>FileChannel</code> sin bloqueos.
+        </p>
+        <div class="form-row">
+          <label>
+            Estrategia
+            <select id="packStrategy">
+              <option value="SEQUENTIAL">Secuencial (Línea base T1)</option>
+              <option value="PARALLEL" selected>Paralela (Prefix Sum + Lock-Free I/O)</option>
+            </select>
+          </label>
+          <label>
+            Hilos (p)
+            <select id="packThreads">
+              <option value="1">1 hilo</option>
+              <option value="2">2 hilos</option>
+              <option value="4" selected>4 hilos</option>
+              <option value="8">8 hilos</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row align-center">
+          <label class="checkbox-label">
+            <input type="checkbox" id="packReindex" checked />
+            Reindexar automáticamente después de compactar
+          </label>
+        </div>
+        <div class="btn-group">
+          <button id="btnRunPack" class="btn btn-primary">Ejecutar PACK()</button>
+          <button id="btnBatchDelete" class="btn btn-danger-outline" title="Marca el 30% de registros activos como eliminados (Flag=0) para evaluar PACK">
+            Marcar 30% Eliminados (Flag=0)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. METRICAS HPC Y BENCHMARKS -->
+    <section class="card">
+      <div class="card-header">
+        <h2>4. Métricas de Rendimiento HPC (Speedup, Eficiencia y Response Time)</h2>
+        <button id="btnClearMetrics" class="btn btn-outline btn-sm">Limpiar Historial</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Operación</th>
+              <th>Estrategia</th>
+              <th>Hilos (p)</th>
+              <th>Tiempo Total (ms)</th>
+              <th>Response Time (ms)</th>
+              <th>Speedup (Sp)</th>
+              <th>Eficiencia (Ep)</th>
+              <th>I/O (MB/s)</th>
+              <th>Espacio Recup.</th>
+            </tr>
+          </thead>
+          <tbody id="metricsBody">
+            <tr><td colspan="9" class="muted">Ejecuta INDEX() o PACK() para registrar métricas comparativas</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. CONSULTA Y ACTUALIZACION DE DATOS -->
+    <section class="card">
+      <div class="card-header">
+        <h2>5. Consulta por Índice O(log N) y Actualización de Registros</h2>
+        <span id="searchLatencyBadge" class="badge hidden"></span>
+      </div>
+
+      <div class="toolbar">
+        <div class="search-group">
+          <select id="searchField"></select>
+          <input type="text" id="searchValue" placeholder="Valor exacto a buscar en índice binario..." />
+          <button id="btnSearch" class="btn btn-secondary">Buscar O(log N)</button>
+          <button id="btnResetList" class="btn btn-outline">Ver Todos</button>
+        </div>
+        <label class="checkbox-label">
+          <input type="checkbox" id="onlyActiveCheck" checked />
+          Solo activos (Flag = 1)
+        </label>
+      </div>
+
+      <!-- Formulario dinamico de insercion / actualizacion -->
+      <form id="recordForm" class="record-form">
+        <div class="form-title-row">
+          <h3 id="recordFormTitle">Insertar Nuevo Registro</h3>
+          <button type="button" id="btnCancelEdit" class="btn btn-outline btn-sm hidden">Cancelar Edición</button>
+        </div>
+        <input type="hidden" id="editOffset" value="" />
+        <div id="dynamicFields" class="dynamic-fields"></div>
+        <button type="submit" id="btnSaveRecord" class="btn btn-primary">Guardar Registro</button>
+      </form>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr id="dataHeaderRow">
+              <th>Offset (B)</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="dataBody">
+            <tr><td colspan="3" class="muted">Sin datos para mostrar</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination">
+        <button id="btnPrevPage" class="btn btn-outline btn-sm">Anterior</button>
+        <span id="pageInfo" class="muted">Mostrando 0 registros</span>
+        <button id="btnNextPage" class="btn btn-outline btn-sm">Siguiente</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
