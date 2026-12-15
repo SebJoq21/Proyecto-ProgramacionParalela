@@ -74,6 +74,16 @@ docker run -d --name lsdfs-cloud \
   lsdfs-cloud
 ```
 
+### Opción 3: GitHub Codespaces (4 u 8 vCPUs reales)
+1. En GitHub, abre el repositorio y haz clic en **Code → Codespaces → `...` → New with options**.
+2. Selecciona una máquina de **4-core** u **8-core** y crea el Codespace (el archivo `.devcontainer/devcontainer.json` instala Java 21 y compila automáticamente).
+3. En la terminal del Codespace ejecuta:
+   ```bash
+   ./scripts/run.sh 8080
+   ```
+4. En la pestaña **Ports**, cambia la visibilidad del puerto `8080` a **Public** y abre la URL `https://...-8080.app.github.dev`.
+5. Sube tu archivo `.csv` real desde el botón **Subir CSV Real** en la barra superior de la web y ejecuta los benchmarks de `INDEX()` y `PACK()`.
+
 ---
 
 ## Protocolo sugerido de benchmarks para el informe

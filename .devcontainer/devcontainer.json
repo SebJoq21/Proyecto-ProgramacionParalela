@@ -1,0 +1,23 @@
+{
+  "name": "LSDFS Cloud Engine (Java 21)",
+  "image": "mcr.microsoft.com/devcontainers/java:21",
+  "hostRequirements": {
+    "cpus": 4,
+    "memory": "8gb"
+  },
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": {
+      "label": "LSDFS Cloud Web & API",
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "chmod +x scripts/build.sh scripts/run.sh && ./scripts/build.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "vscjava.vscode-java-pack"
+      ]
+    }
+  }
+}

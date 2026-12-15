@@ -15,11 +15,11 @@ WORKDIR /app
 COPY --from=builder /app/out ./out
 COPY web ./web
 COPY dataset ./dataset
-RUN mkdir -p storage/data storage/metadata storage/indexes
+RUN mkdir -p dataset storage/data storage/metadata storage/indexes
 
 ENV PORT=8080
 ENV LSDFS_BASE_DIR=/app
 EXPOSE 8080
 
 # Se recomienda montar volumenes en /app/dataset y /app/storage para persistencia en la nube
-ENTRYPOINT ["java", "-cp", "out", "lsdfs.Main"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-cp", "out", "lsdfs.Main"]
